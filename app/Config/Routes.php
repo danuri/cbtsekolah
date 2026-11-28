@@ -46,11 +46,14 @@ $routes->group('teacher', ['filter' => 'role:teacher'], static function ($routes
     $routes->get('/', 'Teacher\DashboardController::index');
     $routes->get('dashboard', 'Teacher\DashboardController::index');
 
-    // Question Banks
+    // Question Banks & XLSX Import/Export
     $routes->get('banks', 'Teacher\QuestionBankController::index');
+    $routes->get('banks/template-xlsx', 'Teacher\QuestionBankController::downloadTemplateXlsx');
     $routes->post('banks/save', 'Teacher\QuestionBankController::saveBank');
     $routes->post('banks/delete/(:num)', 'Teacher\QuestionBankController::deleteBank/$1');
     $routes->get('banks/(:num)', 'Teacher\QuestionBankController::manage/$1');
+    $routes->get('banks/(:num)/export-xlsx', 'Teacher\QuestionBankController::exportBankXlsx/$1');
+    $routes->post('banks/(:num)/import-xlsx', 'Teacher\QuestionBankController::importQuestionsXlsx/$1');
     $routes->post('banks/(:num)/publish', 'Teacher\QuestionBankController::publish/$1');
 
     // Stimuli (Wacana)

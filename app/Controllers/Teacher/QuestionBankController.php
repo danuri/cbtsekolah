@@ -8,6 +8,7 @@ use App\Models\QuestionModel;
 use App\Models\StimulusModel;
 use App\Models\SubjectModel;
 use App\Services\ExamCacheService;
+use App\Services\XlsxQuestionService;
 
 class QuestionBankController extends BaseController
 {
@@ -53,7 +54,73 @@ class QuestionBankController extends BaseController
             $bankId         = (int) $bankModel->insert($data, true);
         }
 
+        // Check if teacher also attached an .xlsx file while creating/updating the bank
+        $xlsxFile = $this->request->getFile('xlsx_file');
+        if ($xlsxFile && $xlsxFile->isValid() && ! $xlsxFile->hasMoved()) {
+            $ext = strtolower((string) $xlsxFile->getClientExtension());
+            if ($ext === 'xlsx') {
+                $res = XlsxQuestionService::importFromXlsx($xlsxFile->getTempName(), $bankId, false);
+                return redirect()->to('/teacher/banks/' . $bankId)->with('success', 'Bank soal disimpan. ' . $res['message']);
+            }
+        }
+
         return redirect()->to('/teacher/banks/' . $bankId)->with('success', 'Bank soal berhasil disimpan. Silakan kelola butir soal.');
+    }
+
+    public function downloadTemplateXlsx()
+    {
+        $binary = XlsxQuestionService::generateTemplateXlsx();
+        return $this->response
+            ->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->setHeader('Content-Disposition', 'attachment; filename="Template_Import_Bank_Soal_CBT_6_Tipe.xlsx"')
+            ->setBody($binary);
+    }
+
+    public function exportBankXlsx(int $bankId)
+    {
+        $teacherId = (int) session()->get('user_id');
+        $bankModel = new QuestionBankModel();
+        $bank      = $bankModel->where('id', $bankId)->where('teacher_id', $teacherId)->first();
+        if (! $bank) {
+            return redirect()->to('/teacher/banks')->with('error', 'Bank soal tidak ditemukan.');
+        }
+
+        $binary   = XlsxQuestionService::exportBankToXlsx($bankId);
+        $safeName = preg_replace('/[^A-Za-z0-9_\-]/', '_', $bank['title']) ?: ('Bank_Soal_' . $bankId);
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $safeName . '.xlsx"')
+            ->setBody($binary);
+    }
+
+    public function importQuestionsXlsx(int $bankId)
+    {
+        $teacherId = (int) session()->get('user_id');
+        $bankModel = new QuestionBankModel();
+        $bank      = $bankModel->where('id', $bankId)->where('teacher_id', $teacherId)->first();
+        if (! $bank) {
+            return redirect()->to('/teacher/banks')->with('error', 'Bank soal tidak ditemukan.');
+        }
+
+        $xlsxFile = $this->request->getFile('xlsx_file');
+        if (! $xlsxFile || ! $xlsxFile->isValid()) {
+            return redirect()->to('/teacher/banks/' . $bankId)->with('error', 'Silakan pilih file Excel (.xlsx) yang valid.');
+        }
+
+        $ext = strtolower((string) $xlsxFile->getClientExtension());
+        if ($ext !== 'xlsx') {
+            return redirect()->to('/teacher/banks/' . $bankId)->with('error', 'Format file harus .xlsx (Microsoft Excel).');
+        }
+
+        $replace = $this->request->getPost('import_mode') === 'replace';
+        $res     = XlsxQuestionService::importFromXlsx($xlsxFile->getTempName(), $bankId, $replace);
+
+        if (! $res['status']) {
+            return redirect()->to('/teacher/banks/' . $bankId)->with('error', $res['message']);
+        }
+
+        return redirect()->to('/teacher/banks/' . $bankId)->with('success', $res['message']);
     }
 
     public function deleteBank(int $bankId)
@@ -102,11 +169,20 @@ class QuestionBankController extends BaseController
     {
         $stimulusModel = new StimulusModel();
         $id            = $this->request->getPost('id');
-        $data          = [
+        $existingMedia = $id ? ($stimulusModel->find($id)['media_path'] ?? null) : null;
+
+        if ($this->request->getPost('remove_media')) {
+            $existingMedia = null;
+        }
+
+        $uploadedMedia = $this->handleMediaUpload('media_file');
+        $finalMedia    = $uploadedMedia ?? $existingMedia;
+
+        $data = [
             'bank_id'      => $bankId,
             'title'        => trim((string) $this->request->getPost('title')),
             'content_html' => trim((string) $this->request->getPost('content_html')),
-            'media_path'   => trim((string) $this->request->getPost('media_path')) ?: null,
+            'media_path'   => $finalMedia,
         ];
 
         if ($id) {
@@ -136,6 +212,13 @@ class QuestionBankController extends BaseController
         $stimulusId    = $this->request->getPost('stimulus_id') ? (int) $this->request->getPost('stimulus_id') : null;
         $orderNo       = (int) ($this->request->getPost('order_no') ?: ($questionModel->where('bank_id', $bankId)->countAllResults() + 1));
 
+        $existingMedia = $id ? ($questionModel->find($id)['media_path'] ?? null) : null;
+        if ($this->request->getPost('remove_media')) {
+            $existingMedia = null;
+        }
+        $uploadedMedia = $this->handleMediaUpload('media_file');
+        $finalMedia    = $uploadedMedia ?? $existingMedia;
+
         [$optionsJson, $answerKeyJson] = $this->parseQuestionTypeInput($type);
 
         $data = [
@@ -144,7 +227,7 @@ class QuestionBankController extends BaseController
             'order_no'        => $orderNo,
             'question_type'   => $type,
             'question_text'   => trim((string) $this->request->getPost('question_text')),
-            'media_path'      => trim((string) $this->request->getPost('media_path')) ?: null,
+            'media_path'      => $finalMedia,
             'options_json'    => $optionsJson,
             'answer_key_json' => $answerKeyJson,
             'weight'          => $weight,
@@ -219,6 +302,30 @@ class QuestionBankController extends BaseController
         return redirect()->to('/teacher/banks/' . $bankId)->with('success', "Berhasil mengimpor {$inserted} butir soal.");
     }
 
+    private function handleMediaUpload(string $fieldName): ?string
+    {
+        $file = $this->request->getFile($fieldName);
+        if (! $file || ! $file->isValid() || $file->hasMoved()) {
+            return null;
+        }
+
+        $ext     = strtolower((string) $file->getClientExtension());
+        $allowed = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg'];
+        if (! in_array($ext, $allowed, true)) {
+            return null;
+        }
+
+        $uploadDir = FCPATH . 'uploads' . DIRECTORY_SEPARATOR . 'questions';
+        if (! is_dir($uploadDir)) {
+            mkdir($uploadDir, 0775, true);
+        }
+
+        $newName = 'q_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+        $file->move($uploadDir, $newName);
+
+        return 'uploads/questions/' . $newName;
+    }
+
     private function parseQuestionTypeInput(string $type): array
     {
         $keys = ['A', 'B', 'C', 'D', 'E'];
@@ -258,9 +365,9 @@ class QuestionBankController extends BaseController
                 for ($i = 1; $i <= 4; $i++) {
                     $stmt = trim((string) $this->request->getPost('tf_stmt_' . $i));
                     if ($stmt !== '') {
-                        $id              = (string) $i;
-                        $statements[]    = ['id' => $id, 'text' => $stmt];
-                        $ansMap[$id]     = $this->request->getPost('tf_ans_' . $i) === 'F' ? 'F' : 'T';
+                        $id           = (string) $i;
+                        $statements[] = ['id' => $id, 'text' => $stmt];
+                        $ansMap[$id]  = $this->request->getPost('tf_ans_' . $i) === 'F' ? 'F' : 'T';
                     }
                 }
                 return [
@@ -276,10 +383,10 @@ class QuestionBankController extends BaseController
                     $pTxt = trim((string) $this->request->getPost('match_p_' . $i));
                     $rTxt = trim((string) $this->request->getPost('match_r_' . $i));
                     if ($pTxt !== '' && $rTxt !== '') {
-                        $pId         = 'P' . $i;
-                        $rId         = 'R' . $i;
-                        $premises[]  = ['id' => $pId, 'text' => $pTxt];
-                        $responses[] = ['id' => $rId, 'text' => $rTxt];
+                        $pId           = 'P' . $i;
+                        $rId           = 'R' . $i;
+                        $premises[]    = ['id' => $pId, 'text' => $pTxt];
+                        $responses[]   = ['id' => $rId, 'text' => $rTxt];
                         $pairMap[$pId] = $rId;
                     }
                 }

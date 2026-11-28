@@ -14,6 +14,12 @@
 		<a href="<?= base_url('teacher/banks') ?>" class="btn btn-outline-secondary btn-sm">
 			<i aria-hidden="true" class="bi bi-arrow-left me-1"></i>Kembali
 		</a>
+		<button class="btn btn-outline-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#importXlsxModal">
+			<i aria-hidden="true" class="bi bi-file-earmark-arrow-up me-1"></i>Import Excel (.xlsx)
+		</button>
+		<a href="<?= base_url('teacher/banks/' . $bank['id'] . '/export-xlsx') ?>" class="btn btn-outline-success btn-sm">
+			<i aria-hidden="true" class="bi bi-file-earmark-excel me-1"></i>Export (.xlsx)
+		</a>
 		<button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#stimulusModal">
 			<i aria-hidden="true" class="bi bi-file-earmark-richtext me-1"></i>Wacana / Stimulus (<?= count($stimuli) ?>)
 		</button>
@@ -45,7 +51,7 @@
 					<button type="button" id="qCancelBtn" class="btn btn-outline-secondary btn-sm d-none" onclick="resetQuestionForm()">Batal Edit</button>
 				</div>
 
-				<form action="<?= base_url('teacher/banks/' . $bank['id'] . '/question/save') ?>" method="post" id="questionForm">
+				<form action="<?= base_url('teacher/banks/' . $bank['id'] . '/question/save') ?>" method="post" enctype="multipart/form-data" id="questionForm">
 					<input type="hidden" name="id" id="qId">
 					<div class="row g-2 mb-3">
 						<div class="col-8">
@@ -84,6 +90,24 @@
 					<div class="mb-3">
 						<label class="form-label small fw-semibold">Pertanyaan / Narasi Soal</label>
 						<textarea name="question_text" id="qText" rows="3" class="form-control" placeholder="Tulis pertanyaan di sini (mendukung HTML & rumus)..." required></textarea>
+					</div>
+
+					<div class="mb-3">
+						<label class="form-label small fw-semibold">
+							<i aria-hidden="true" class="bi bi-image me-1 text-primary"></i>Gambar Pendukung Soal <span class="text-body-secondary fw-normal">(Opsional - JPG/PNG/WebP)</span>
+						</label>
+						<input type="file" name="media_file" id="qMediaFile" class="form-control form-control-sm" accept="image/*">
+						<div id="qCurrentMediaWrap" class="mt-2 p-2 border rounded-2 d-none">
+							<div class="d-flex align-items-center justify-content-between gap-2">
+								<a href="#" target="_blank" id="qCurrentMediaLink" class="small text-decoration-none">
+									<i aria-hidden="true" class="bi bi-eye me-1"></i>Lihat Gambar Saat Ini
+								</a>
+								<div class="form-check mb-0">
+									<input class="form-check-input" type="checkbox" name="remove_media" value="1" id="qRemoveMedia">
+									<label class="form-check-label small text-danger" for="qRemoveMedia">Hapus Gambar</label>
+								</div>
+							</div>
+						</div>
 					</div>
 
 					<!-- Dynamic Panel 1 & 2: Single Choice & Multiple Choice -->
@@ -167,7 +191,12 @@
 			<div class="card basalt-box p-5 text-center text-body-secondary">
 				<i aria-hidden="true" class="bi bi-journal-plus fs-1 mb-2"></i>
 				<h3 class="h6">Belum Ada Butir Soal</h3>
-				<p class="small mb-0">Gunakan formulir di sebelah kiri untuk menambahkan 6 tipe soal.</p>
+				<p class="small mb-3">Gunakan formulir di sebelah kiri atau klik tombol <strong>Import Excel (.xlsx)</strong> untuk mengimpor soal secara massal.</p>
+				<div>
+					<button class="btn btn-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#importXlsxModal">
+						<i aria-hidden="true" class="bi bi-file-earmark-arrow-up me-1"></i>Import Soal dari Excel (.xlsx)
+					</button>
+				</div>
 			</div>
 		<?php endif; ?>
 
@@ -185,6 +214,9 @@
 							<span class="badge bg-primary">No. <?= $idx + 1 ?></span>
 							<span class="badge <?= $tInfo['badge'] ?>"><?= $tInfo['label'] ?></span>
 							<span class="badge bg-secondary-subtle text-body-emphasis">Bobot: <?= number_format((float) $q['weight'], 1) ?> Poin</span>
+							<?php if (! empty($q['media_path'])): ?>
+								<span class="badge bg-info-subtle text-info-emphasis"><i aria-hidden="true" class="bi bi-image me-1"></i>Bergambar</span>
+							<?php endif; ?>
 						</div>
 						<div class="d-flex gap-1">
 							<button type="button" class="btn btn-sm btn-outline-primary"
@@ -194,6 +226,7 @@
 									"order_no"      => $q["order_no"],
 									"question_type" => $q["question_type"],
 									"question_text" => $q["question_text"],
+									"media_path"    => $q["media_path"],
 									"options"       => $opts,
 									"answer_key"    => $key,
 									"weight"        => $q["weight"],
@@ -212,10 +245,21 @@
 						<div class="p-3 mb-3 rounded-3 border-start border-4 border-primary bg-body-tertiary small">
 							<div class="fw-bold text-primary mb-1"><i aria-hidden="true" class="bi bi-book-half me-1"></i><?= esc($stim['title']) ?></div>
 							<div><?= $stim['content_html'] ?></div>
+							<?php if (! empty($stim['media_path'])): ?>
+								<div class="mt-2">
+									<img src="<?= base_url($stim['media_path']) ?>" alt="Gambar Wacana" class="img-fluid rounded border" style="max-height: 180px;">
+								</div>
+							<?php endif; ?>
 						</div>
 					<?php endif; ?>
 
-					<div class="mb-3 fw-medium"><?= $q['question_text'] ?></div>
+					<div class="mb-2 fw-medium"><?= $q['question_text'] ?></div>
+
+					<?php if (! empty($q['media_path'])): ?>
+						<div class="mb-3">
+							<img src="<?= base_url($q['media_path']) ?>" alt="Gambar Soal No <?= $idx + 1 ?>" class="img-fluid rounded-3 border" style="max-height: 220px;">
+						</div>
+					<?php endif; ?>
 
 					<?php if (in_array($q['question_type'], ['single_choice', 'multiple_choice'], true) && is_array($opts)): ?>
 						<div class="small">
@@ -271,6 +315,60 @@
 	</div>
 </div>
 
+<!-- Modal Import Excel (.xlsx) -->
+<div class="modal fade" id="importXlsxModal" tabindex="-1">
+	<div class="modal-dialog modal-dialog-centered">
+		<div class="modal-content">
+			<form action="<?= base_url('teacher/banks/' . $bank['id'] . '/import-xlsx') ?>" method="post" enctype="multipart/form-data">
+				<div class="modal-header">
+					<h2 class="modal-title h6 fw-bold">
+						<i aria-hidden="true" class="bi bi-file-earmark-excel text-success me-1"></i>Import Butir Soal dari Excel (.xlsx)
+					</h2>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+				</div>
+				<div class="modal-body">
+					<div class="p-3 rounded-3 border bg-body-tertiary mb-3">
+						<div class="small fw-semibold mb-1">1. Gunakan Template Resmi 6 Tipe Soal</div>
+						<p class="small text-body-secondary mb-2">
+							Template sudah dilengkapi contoh untuk tipe soal <code>PG</code>, <code>PGK</code>, <code>BS</code>, <code>JODOH</code>, <code>ISIAN</code>, dan <code>ESAI</code> beserta kolom Wacana.
+						</p>
+						<a href="<?= base_url('teacher/banks/template-xlsx') ?>" class="btn btn-outline-primary btn-sm">
+							<i aria-hidden="true" class="bi bi-download me-1"></i>Download Template Excel (.xlsx)
+						</a>
+					</div>
+
+					<div class="mb-3">
+						<label class="form-label small fw-semibold">2. Pilih File Excel (.xlsx)</label>
+						<input type="file" name="xlsx_file" class="form-control" accept=".xlsx" required>
+					</div>
+
+					<div class="mb-2">
+						<label class="form-label small fw-semibold">3. Mode Import</label>
+						<div class="form-check mb-1">
+							<input class="form-check-input" type="radio" name="import_mode" id="modeAppend" value="append" checked>
+							<label class="form-check-label small" for="modeAppend">
+								<strong>Tambahkan (Append)</strong> — Tambahkan ke daftar soal yang sudah ada di bank soal ini
+							</label>
+						</div>
+						<div class="form-check">
+							<input class="form-check-input" type="radio" name="import_mode" id="modeReplace" value="replace">
+							<label class="form-check-label small text-danger" for="modeReplace">
+								<strong>Ganti Semua (Replace)</strong> — Hapus seluruh soal lama di bank soal ini dan ganti dengan isi file Excel
+							</label>
+						</div>
+					</div>
+				</div>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+					<button type="submit" class="btn btn-primary">
+						<i aria-hidden="true" class="bi bi-cloud-arrow-up me-1"></i>Mulai Import Soal
+					</button>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
+
 <!-- Modal Wacana / Stimulus -->
 <div class="modal fade" id="stimulusModal" tabindex="-1">
 	<div class="modal-dialog modal-lg">
@@ -280,7 +378,7 @@
 				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
 			</div>
 			<div class="modal-body">
-				<form action="<?= base_url('teacher/banks/' . $bank['id'] . '/stimulus/save') ?>" method="post" class="mb-4" id="stimulusForm">
+				<form action="<?= base_url('teacher/banks/' . $bank['id'] . '/stimulus/save') ?>" method="post" enctype="multipart/form-data" class="mb-4" id="stimulusForm">
 					<input type="hidden" name="id" id="stimId">
 					<div class="mb-2">
 						<label class="form-label small fw-semibold">Judul Wacana / Stimulus</label>
@@ -289,6 +387,19 @@
 					<div class="mb-2">
 						<label class="form-label small fw-semibold">Isi Teks Wacana / Tabel / Informasi</label>
 						<textarea name="content_html" id="stimContent" rows="4" class="form-control" placeholder="Tulis bacaan wacana yang akan tampil di atas beberapa soal..." required></textarea>
+					</div>
+					<div class="mb-3">
+						<label class="form-label small fw-semibold">Gambar Wacana (Opsional)</label>
+						<input type="file" name="media_file" id="stimMediaFile" class="form-control form-control-sm" accept="image/*">
+						<div id="stimCurrentMediaWrap" class="mt-2 p-2 border rounded-2 d-none">
+							<div class="d-flex align-items-center justify-content-between">
+								<a href="#" target="_blank" id="stimCurrentMediaLink" class="small text-decoration-none">Lihat Gambar Wacana Saat Ini</a>
+								<div class="form-check mb-0">
+									<input class="form-check-input" type="checkbox" name="remove_media" value="1" id="stimRemoveMedia">
+									<label class="form-check-label small text-danger" for="stimRemoveMedia">Hapus Gambar</label>
+								</div>
+							</div>
+						</div>
 					</div>
 					<div class="d-flex gap-2">
 						<button type="submit" class="btn btn-primary btn-sm" id="stimSubmitBtn">Simpan Wacana</button>
@@ -302,6 +413,11 @@
 						<div>
 							<div class="fw-bold small"><?= esc($st['title']) ?></div>
 							<div class="small text-body-secondary"><?= $st['content_html'] ?></div>
+							<?php if (! empty($st['media_path'])): ?>
+								<div class="mt-1">
+									<img src="<?= base_url($st['media_path']) ?>" alt="Gambar Wacana" class="img-fluid rounded border" style="max-height: 110px;">
+								</div>
+							<?php endif; ?>
 						</div>
 						<div class="d-flex gap-1 flex-shrink-0">
 							<button type="button" class="btn btn-sm btn-outline-primary"
@@ -324,6 +440,7 @@
 <?= $this->section('scripts') ?>
 <script>
 const DEFAULT_NEXT_ORDER = <?= count($questions) + 1 ?>;
+const BASE_URL = '<?= rtrim(base_url(), '/') ?>/';
 
 function switchQuestionType(type) {
 	document.querySelectorAll('.q-type-panel').forEach(el => el.classList.add('d-none'));
@@ -360,6 +477,16 @@ function editQuestion(q) {
 	document.getElementById('qOrderNo').value = q.order_no || 1;
 	document.getElementById('qStimulusId').value = q.stimulus_id || '';
 	document.getElementById('qText').value = q.question_text || '';
+
+	const mediaWrap = document.getElementById('qCurrentMediaWrap');
+	const mediaLink = document.getElementById('qCurrentMediaLink');
+	document.getElementById('qRemoveMedia').checked = false;
+	if (q.media_path) {
+		mediaWrap.classList.remove('d-none');
+		mediaLink.href = BASE_URL + q.media_path;
+	} else {
+		mediaWrap.classList.add('d-none');
+	}
 
 	const opts = q.options;
 	const key  = q.answer_key;
@@ -434,6 +561,7 @@ function resetQuestionForm(scroll = false) {
 	document.getElementById('questionForm').reset();
 	document.getElementById('qId').value = '';
 	document.getElementById('qOrderNo').value = DEFAULT_NEXT_ORDER;
+	document.getElementById('qCurrentMediaWrap').classList.add('d-none');
 	switchQuestionType('single_choice');
 	document.getElementById('qFormTitle').innerHTML = '<i aria-hidden="true" class="bi bi-plus-circle text-primary me-1"></i>Tambah Butir Soal Baru (6 Tipe)';
 	document.getElementById('qSubmitBtn').innerHTML = '<i aria-hidden="true" class="bi bi-check2-circle me-1"></i>Simpan Butir Soal';
@@ -444,6 +572,15 @@ function editStimulus(st) {
 	document.getElementById('stimId').value = st.id;
 	document.getElementById('stimTitle').value = st.title || '';
 	document.getElementById('stimContent').value = st.content_html || '';
+	const wrap = document.getElementById('stimCurrentMediaWrap');
+	const link = document.getElementById('stimCurrentMediaLink');
+	document.getElementById('stimRemoveMedia').checked = false;
+	if (st.media_path) {
+		wrap.classList.remove('d-none');
+		link.href = BASE_URL + st.media_path;
+	} else {
+		wrap.classList.add('d-none');
+	}
 	document.getElementById('stimSubmitBtn').textContent = 'Perbarui Wacana';
 	document.getElementById('stimCancelBtn').classList.remove('d-none');
 	document.getElementById('stimTitle').focus();
@@ -452,6 +589,7 @@ function editStimulus(st) {
 function resetStimulusForm() {
 	document.getElementById('stimulusForm').reset();
 	document.getElementById('stimId').value = '';
+	document.getElementById('stimCurrentMediaWrap').classList.add('d-none');
 	document.getElementById('stimSubmitBtn').textContent = 'Simpan Wacana';
 	document.getElementById('stimCancelBtn').classList.add('d-none');
 }

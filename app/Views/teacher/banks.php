@@ -5,7 +5,12 @@
 	<div class="basalt-hero-body">
 		<span class="basalt-hero-icon" aria-hidden="true"><i class="bi bi-journal-code"></i></span>
 		<h1 class="basalt-hero-title">Bank Soal Saya</h1>
-		<p class="basalt-hero-desc">Buat paket Bank Soal baru untuk mata pelajaran yang Anda ampu. Setelah diterbitkan, Admin dapat menjadwalkannya.</p>
+		<p class="basalt-hero-desc">Buat paket Bank Soal baru atau langsung import seluruh butir soal (6 Tipe) dari file Microsoft Excel (<code>.xlsx</code>).</p>
+	</div>
+	<div class="basalt-hero-actions">
+		<a href="<?= base_url('teacher/banks/template-xlsx') ?>" class="btn btn-outline-primary btn-sm">
+			<i aria-hidden="true" class="bi bi-file-earmark-excel me-1"></i>Download Template Excel (.xlsx)
+		</a>
 	</div>
 </header>
 
@@ -17,7 +22,7 @@
 					<h2 class="h6 fw-bold mb-0" id="bankFormTitle"><i aria-hidden="true" class="bi bi-plus-circle me-1 text-primary"></i>Buat Paket Bank Soal Baru</h2>
 					<button type="button" id="bankCancelBtn" class="btn btn-outline-secondary btn-sm d-none" onclick="resetBankForm()">Batal Edit</button>
 				</div>
-				<form action="<?= base_url('teacher/banks/save') ?>" method="post" id="bankForm">
+				<form action="<?= base_url('teacher/banks/save') ?>" method="post" enctype="multipart/form-data" id="bankForm">
 					<input type="hidden" name="id" id="bankId">
 					<div class="mb-3">
 						<label class="form-label small fw-semibold">Judul Paket Bank Soal</label>
@@ -41,9 +46,23 @@
 					</div>
 					<div class="mb-3">
 						<label class="form-label small fw-semibold">Keterangan / Kisi-kisi Singkat</label>
-						<textarea name="description" id="bankDesc" rows="3" class="form-control" placeholder="Catatan untuk paket soal ini..."></textarea>
+						<textarea name="description" id="bankDesc" rows="2" class="form-control" placeholder="Catatan untuk paket soal ini..."></textarea>
 					</div>
-					<button type="submit" class="btn btn-primary w-100" id="bankSubmitBtn">Buat &amp; Lanjut Input Soal</button>
+					<div class="mb-3 p-3 rounded-3 border bg-body-tertiary">
+						<div class="d-flex justify-content-between align-items-center mb-1">
+							<label class="form-label small fw-semibold mb-0">
+								<i aria-hidden="true" class="bi bi-file-earmark-excel text-success me-1"></i>Langsung Import Soal (.xlsx) <span class="text-body-secondary fw-normal">(Opsional)</span>
+							</label>
+						</div>
+						<input type="file" name="xlsx_file" id="bankXlsxFile" class="form-control form-control-sm mb-2" accept=".xlsx">
+						<div class="small text-body-secondary">
+							Jika diisi file <code>.xlsx</code>, butir soal otomatis dimasukkan ke paket bank soal ini.
+							<a href="<?= base_url('teacher/banks/template-xlsx') ?>" class="fw-semibold text-decoration-none">Unduh Template Contoh</a>.
+						</div>
+					</div>
+					<button type="submit" class="btn btn-primary w-100" id="bankSubmitBtn">
+						<i aria-hidden="true" class="bi bi-check2-circle me-1"></i>Buat &amp; Simpan Bank Soal
+					</button>
 				</form>
 			</div>
 		</section>
@@ -94,6 +113,9 @@
 											<a href="<?= base_url('teacher/banks/' . $b['id']) ?>" class="btn btn-primary btn-sm">
 												<i aria-hidden="true" class="bi bi-list-check me-1"></i>Kelola Soal
 											</a>
+											<a href="<?= base_url('teacher/banks/' . $b['id'] . '/export-xlsx') ?>" class="btn btn-outline-success btn-sm" title="Export ke Excel (.xlsx)">
+												<i aria-hidden="true" class="bi bi-file-earmark-excel"></i>
+											</a>
 											<button type="button" class="btn btn-outline-primary btn-sm"
 												onclick='editBank(<?= json_encode([
 													"id"          => $b["id"],
@@ -129,8 +151,9 @@ function editBank(b) {
 	document.getElementById('bankSubjectId').value = b.subject_id;
 	document.getElementById('bankGrade').value = b.grade_level || '10';
 	document.getElementById('bankDesc').value = b.description || '';
+	document.getElementById('bankXlsxFile').value = '';
 	document.getElementById('bankFormTitle').innerHTML = '<i aria-hidden="true" class="bi bi-pencil-square me-1 text-primary"></i>Edit Info Bank Soal';
-	document.getElementById('bankSubmitBtn').textContent = 'Perbarui Info Bank Soal';
+	document.getElementById('bankSubmitBtn').innerHTML = '<i aria-hidden="true" class="bi bi-check2-circle me-1"></i>Perbarui Info Bank Soal';
 	document.getElementById('bankCancelBtn').classList.remove('d-none');
 	document.getElementById('bankTitle').focus();
 }
@@ -139,7 +162,7 @@ function resetBankForm() {
 	document.getElementById('bankForm').reset();
 	document.getElementById('bankId').value = '';
 	document.getElementById('bankFormTitle').innerHTML = '<i aria-hidden="true" class="bi bi-plus-circle me-1 text-primary"></i>Buat Paket Bank Soal Baru';
-	document.getElementById('bankSubmitBtn').textContent = 'Buat & Lanjut Input Soal';
+	document.getElementById('bankSubmitBtn').innerHTML = '<i aria-hidden="true" class="bi bi-check2-circle me-1"></i>Buat & Simpan Bank Soal';
 	document.getElementById('bankCancelBtn').classList.add('d-none');
 }
 </script>

@@ -185,11 +185,17 @@
 							<div id="stimulusContainer" class="cbt-stimulus d-none">
 								<div class="fw-bold text-primary small mb-1" id="stimulusTitle"></div>
 								<div id="stimulusContent" class="small"></div>
+								<div id="stimulusMediaWrap" class="mt-2 d-none">
+									<img id="stimulusMediaImg" src="" alt="Gambar Wacana" class="img-fluid rounded border" />
+								</div>
 							</div>
 
 							<!-- Question Text -->
-							<div id="questionText" class="mb-4">
+							<div id="questionText" class="mb-3">
 								Memuat soal...
+							</div>
+							<div id="questionMediaWrap" class="mb-4 d-none">
+								<img id="questionMediaImg" src="" alt="Gambar Soal" class="img-fluid rounded-3 border" />
 							</div>
 
 							<!-- Dynamic Answer Input Container -->
@@ -280,6 +286,7 @@
 		const VIOLATION_URL  = '<?= base_url('student/exam/violation/' . $session['id']) ?>';
 		const SUBMIT_URL     = '<?= base_url('student/exam/submit/' . $session['id']) ?>';
 		const DASHBOARD_URL  = '<?= base_url('student/dashboard') ?>';
+		const BASE_URL       = '<?= rtrim(base_url(), '/') ?>/';
 
 		let remainingSeconds = <?= (int) $remaining_sec ?>;
 		let questions        = [];
@@ -364,10 +371,18 @@
 			document.getElementById('doubtSwitch').checked      = !!entry.doubt;
 
 			const stimBox = document.getElementById('stimulusContainer');
-			if (q.stimulus && q.stimulus.content_html) {
+			const stimImgWrap = document.getElementById('stimulusMediaWrap');
+			const stimImg = document.getElementById('stimulusMediaImg');
+			if (q.stimulus && (q.stimulus.content_html || q.stimulus.media_path)) {
 				stimBox.classList.remove('d-none');
 				document.getElementById('stimulusTitle').textContent = q.stimulus.title || 'Wacana';
-				document.getElementById('stimulusContent').innerHTML = q.stimulus.content_html;
+				document.getElementById('stimulusContent').innerHTML = q.stimulus.content_html || '';
+				if (q.stimulus.media_path) {
+					stimImg.src = BASE_URL + q.stimulus.media_path;
+					stimImgWrap.classList.remove('d-none');
+				} else {
+					stimImgWrap.classList.add('d-none');
+				}
 			} else {
 				stimBox.classList.add('d-none');
 			}
@@ -375,6 +390,15 @@
 			const qTextEl = document.getElementById('questionText');
 			qTextEl.style.fontSize = fontSizeScale + 'rem';
 			qTextEl.innerHTML      = q.question_text;
+
+			const qImgWrap = document.getElementById('questionMediaWrap');
+			const qImg = document.getElementById('questionMediaImg');
+			if (q.media_path) {
+				qImg.src = BASE_URL + q.media_path;
+				qImgWrap.classList.remove('d-none');
+			} else {
+				qImgWrap.classList.add('d-none');
+			}
 
 			const container = document.getElementById('answerInputContainer');
 			container.innerHTML = '';
