@@ -138,6 +138,10 @@ class MasterDataController extends BaseController
         }
 
         if ($id) {
+            $existing = $model->where('username', $username)->where('id !=', (int) $id)->first();
+            if ($existing) {
+                return redirect()->back()->with('error', 'Username ' . $username . ' sudah digunakan pengguna lain.');
+            }
             $model->update($id, $data);
         } else {
             $existing = $model->where('username', $username)->first();

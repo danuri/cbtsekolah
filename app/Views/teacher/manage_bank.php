@@ -34,15 +34,19 @@
 </header>
 
 <div class="row g-4">
-	<!-- Left Column: Interactive 6-Type Question Editor -->
+	<!-- Left Column: Interactive 6-Type Question Editor (Create & Edit) -->
 	<div class="col-lg-5">
-		<section class="card basalt-box">
+		<section class="card basalt-box" id="questionEditorCard">
 			<div class="card-body">
-				<h2 class="h6 fw-bold mb-3">
-					<i aria-hidden="true" class="bi bi-plus-circle text-primary me-1"></i>Tambah Butir Soal Baru (6 Tipe)
-				</h2>
+				<div class="d-flex justify-content-between align-items-center mb-3">
+					<h2 class="h6 fw-bold mb-0" id="qFormTitle">
+						<i aria-hidden="true" class="bi bi-plus-circle text-primary me-1"></i>Tambah Butir Soal Baru (6 Tipe)
+					</h2>
+					<button type="button" id="qCancelBtn" class="btn btn-outline-secondary btn-sm d-none" onclick="resetQuestionForm()">Batal Edit</button>
+				</div>
 
-				<form action="<?= base_url('teacher/banks/' . $bank['id'] . '/question/save') ?>" method="post">
+				<form action="<?= base_url('teacher/banks/' . $bank['id'] . '/question/save') ?>" method="post" id="questionForm">
+					<input type="hidden" name="id" id="qId">
 					<div class="row g-2 mb-3">
 						<div class="col-8">
 							<label class="form-label small fw-semibold">Tipe Soal</label>
@@ -64,11 +68,11 @@
 					<div class="row g-2 mb-3">
 						<div class="col-4">
 							<label class="form-label small fw-semibold">No. Urut</label>
-							<input type="number" name="order_no" class="form-control" value="<?= count($questions) + 1 ?>" required>
+							<input type="number" name="order_no" id="qOrderNo" class="form-control" value="<?= count($questions) + 1 ?>" required>
 						</div>
 						<div class="col-8">
 							<label class="form-label small fw-semibold">Hubungkan Wacana (Opsional)</label>
-							<select name="stimulus_id" class="form-select">
+							<select name="stimulus_id" id="qStimulusId" class="form-select">
 								<option value="">-- Tanpa Wacana / Mandiri --</option>
 								<?php foreach ($stimuli as $st): ?>
 									<option value="<?= $st['id'] ?>"><?= esc($st['title']) ?></option>
@@ -79,7 +83,7 @@
 
 					<div class="mb-3">
 						<label class="form-label small fw-semibold">Pertanyaan / Narasi Soal</label>
-						<textarea name="question_text" rows="3" class="form-control" placeholder="Tulis pertanyaan di sini (mendukung HTML & rumus)..." required></textarea>
+						<textarea name="question_text" id="qText" rows="3" class="form-control" placeholder="Tulis pertanyaan di sini (mendukung HTML & rumus)..." required></textarea>
 					</div>
 
 					<!-- Dynamic Panel 1 & 2: Single Choice & Multiple Choice -->
@@ -88,10 +92,10 @@
 						<?php foreach (['A', 'B', 'C', 'D', 'E'] as $idx => $letter): ?>
 							<div class="input-group input-group-sm mb-2">
 								<span class="input-group-text fw-bold"><?= $letter ?></span>
-								<input type="text" name="opt_<?= $letter ?>" class="form-control" placeholder="Teks pilihan <?= $letter ?> <?= $letter === 'E' ? '(opsional)' : '' ?>">
+								<input type="text" name="opt_<?= $letter ?>" id="opt_<?= $letter ?>" class="form-control" placeholder="Teks pilihan <?= $letter ?> <?= $letter === 'E' ? '(opsional)' : '' ?>">
 								<div class="input-group-text">
-									<input class="form-check-input mt-0 single-key-radio" type="radio" name="single_correct" value="<?= $letter ?>" <?= $idx === 0 ? 'checked' : '' ?> title="Kunci Jawaban">
-									<input class="form-check-input mt-0 multi-key-check d-none" type="checkbox" name="multi_correct[]" value="<?= $letter ?>" <?= $idx < 2 ? 'checked' : '' ?> title="Kunci Jawaban Kompleks">
+									<input class="form-check-input mt-0 single-key-radio" type="radio" name="single_correct" id="single_<?= $letter ?>" value="<?= $letter ?>" <?= $idx === 0 ? 'checked' : '' ?> title="Kunci Jawaban">
+									<input class="form-check-input mt-0 multi-key-check d-none" type="checkbox" name="multi_correct[]" id="multi_<?= $letter ?>" value="<?= $letter ?>" <?= $idx < 2 ? 'checked' : '' ?> title="Kunci Jawaban Kompleks">
 									<span class="ms-1 small">Kunci</span>
 								</div>
 							</div>
@@ -104,8 +108,8 @@
 						<?php for ($i = 1; $i <= 4; $i++): ?>
 							<div class="input-group input-group-sm mb-2">
 								<span class="input-group-text"><?= $i ?></span>
-								<input type="text" name="tf_stmt_<?= $i ?>" class="form-control" placeholder="Pernyataan ke-<?= $i ?>">
-								<select name="tf_ans_<?= $i ?>" class="form-select">
+								<input type="text" name="tf_stmt_<?= $i ?>" id="tf_stmt_<?= $i ?>" class="form-control" placeholder="Pernyataan ke-<?= $i ?>">
+								<select name="tf_ans_<?= $i ?>" id="tf_ans_<?= $i ?>" class="form-select">
 									<option value="T">Benar</option>
 									<option value="F">Salah</option>
 								</select>
@@ -118,9 +122,9 @@
 						<label class="form-label small fw-semibold">Pasangan Premis (Kiri) &amp; Respon Kunci (Kanan)</label>
 						<?php for ($i = 1; $i <= 4; $i++): ?>
 							<div class="input-group input-group-sm mb-2">
-								<input type="text" name="match_p_<?= $i ?>" class="form-control" placeholder="Premis <?= $i ?>">
+								<input type="text" name="match_p_<?= $i ?>" id="match_p_<?= $i ?>" class="form-control" placeholder="Premis <?= $i ?>">
 								<span class="input-group-text">&rarr;</span>
-								<input type="text" name="match_r_<?= $i ?>" class="form-control" placeholder="Pasangan Benar <?= $i ?>">
+								<input type="text" name="match_r_<?= $i ?>" id="match_r_<?= $i ?>" class="form-control" placeholder="Pasangan Benar <?= $i ?>">
 							</div>
 						<?php endfor; ?>
 					</div>
@@ -128,16 +132,16 @@
 					<!-- Dynamic Panel 5: Short Answer -->
 					<div id="panel_short_answer" class="q-type-panel mb-3 d-none">
 						<label class="form-label small fw-semibold">Kunci Jawaban Singkat (Pisahkan variasi jawaban benar dengan koma)</label>
-						<input type="text" name="short_answers" class="form-control" placeholder="Contoh: Soekarno, Ir. Soekarno, Bung Karno">
+						<input type="text" name="short_answers" id="short_answers" class="form-control" placeholder="Contoh: Soekarno, Ir. Soekarno, Bung Karno">
 					</div>
 
 					<!-- Dynamic Panel 6: Essay -->
 					<div id="panel_essay" class="q-type-panel mb-3 d-none">
 						<label class="form-label small fw-semibold">Pedoman Penskoran / Rubrik Esai</label>
-						<textarea name="essay_rubric" rows="2" class="form-control" placeholder="Contoh: Menyebutkan 3 faktor utama beserta penjelasan lengkap"></textarea>
+						<textarea name="essay_rubric" id="essay_rubric" rows="2" class="form-control" placeholder="Contoh: Menyebutkan 3 faktor utama beserta penjelasan lengkap"></textarea>
 					</div>
 
-					<button type="submit" class="btn btn-primary w-100">
+					<button type="submit" class="btn btn-primary w-100" id="qSubmitBtn">
 						<i aria-hidden="true" class="bi bi-check2-circle me-1"></i>Simpan Butir Soal
 					</button>
 				</form>
@@ -182,11 +186,26 @@
 							<span class="badge <?= $tInfo['badge'] ?>"><?= $tInfo['label'] ?></span>
 							<span class="badge bg-secondary-subtle text-body-emphasis">Bobot: <?= number_format((float) $q['weight'], 1) ?> Poin</span>
 						</div>
-						<form action="<?= base_url('teacher/banks/' . $bank['id'] . '/question/delete/' . $q['id']) ?>" method="post" onsubmit="return confirm('Hapus butir soal ini?')">
-							<button class="btn btn-sm btn-outline-danger">
-								<i aria-hidden="true" class="bi bi-trash"></i> Hapus
+						<div class="d-flex gap-1">
+							<button type="button" class="btn btn-sm btn-outline-primary"
+								onclick='editQuestion(<?= json_encode([
+									"id"            => $q["id"],
+									"stimulus_id"   => $q["stimulus_id"],
+									"order_no"      => $q["order_no"],
+									"question_type" => $q["question_type"],
+									"question_text" => $q["question_text"],
+									"options"       => $opts,
+									"answer_key"    => $key,
+									"weight"        => $q["weight"],
+								], JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'>
+								<i aria-hidden="true" class="bi bi-pencil-square"></i> Edit
 							</button>
-						</form>
+							<form action="<?= base_url('teacher/banks/' . $bank['id'] . '/question/delete/' . $q['id']) ?>" method="post" onsubmit="return confirm('Hapus butir soal ini?')">
+								<button class="btn btn-sm btn-outline-danger">
+									<i aria-hidden="true" class="bi bi-trash"></i> Hapus
+								</button>
+							</form>
+						</div>
 					</div>
 
 					<?php if ($stim): ?>
@@ -257,32 +276,42 @@
 	<div class="modal-dialog modal-lg">
 		<div class="modal-content">
 			<div class="modal-header">
-				<h2 class="modal-title h6 fw-bold">Kelola Wacana / Stimulus Bacaan Berseri</h2>
+				<h2 class="modal-title h6 fw-bold" id="stimFormTitle">Kelola Wacana / Stimulus Bacaan Berseri</h2>
 				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
 			</div>
 			<div class="modal-body">
-				<form action="<?= base_url('teacher/banks/' . $bank['id'] . '/stimulus/save') ?>" method="post" class="mb-4">
+				<form action="<?= base_url('teacher/banks/' . $bank['id'] . '/stimulus/save') ?>" method="post" class="mb-4" id="stimulusForm">
+					<input type="hidden" name="id" id="stimId">
 					<div class="mb-2">
 						<label class="form-label small fw-semibold">Judul Wacana / Stimulus</label>
-						<input type="text" name="title" class="form-control" placeholder="Contoh: Wacana 1: Teks Eksposisi Perubahan Iklim" required>
+						<input type="text" name="title" id="stimTitle" class="form-control" placeholder="Contoh: Wacana 1: Teks Eksposisi Perubahan Iklim" required>
 					</div>
 					<div class="mb-2">
 						<label class="form-label small fw-semibold">Isi Teks Wacana / Tabel / Informasi</label>
-						<textarea name="content_html" rows="4" class="form-control" placeholder="Tulis bacaan wacana yang akan tampil di atas beberapa soal..." required></textarea>
+						<textarea name="content_html" id="stimContent" rows="4" class="form-control" placeholder="Tulis bacaan wacana yang akan tampil di atas beberapa soal..." required></textarea>
 					</div>
-					<button type="submit" class="btn btn-primary btn-sm">Simpan Wacana</button>
+					<div class="d-flex gap-2">
+						<button type="submit" class="btn btn-primary btn-sm" id="stimSubmitBtn">Simpan Wacana</button>
+						<button type="button" class="btn btn-outline-secondary btn-sm d-none" id="stimCancelBtn" onclick="resetStimulusForm()">Batal Edit</button>
+					</div>
 				</form>
 
 				<h3 class="h6 fw-bold small text-body-secondary">Daftar Wacana Tersimpan:</h3>
 				<?php foreach ($stimuli as $st): ?>
-					<div class="border rounded-3 p-2 mb-2 d-flex justify-content-between align-items-start">
+					<div class="border rounded-3 p-2 mb-2 d-flex justify-content-between align-items-start gap-2">
 						<div>
 							<div class="fw-bold small"><?= esc($st['title']) ?></div>
 							<div class="small text-body-secondary"><?= $st['content_html'] ?></div>
 						</div>
-						<form action="<?= base_url('teacher/banks/' . $bank['id'] . '/stimulus/delete/' . $st['id']) ?>" method="post">
-							<button class="btn btn-sm btn-outline-danger">Hapus</button>
-						</form>
+						<div class="d-flex gap-1 flex-shrink-0">
+							<button type="button" class="btn btn-sm btn-outline-primary"
+								onclick='editStimulus(<?= json_encode($st, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'>
+								Edit
+							</button>
+							<form action="<?= base_url('teacher/banks/' . $bank['id'] . '/stimulus/delete/' . $st['id']) ?>" method="post">
+								<button class="btn btn-sm btn-outline-danger">Hapus</button>
+							</form>
+						</div>
 					</div>
 				<?php endforeach; ?>
 			</div>
@@ -294,6 +323,8 @@
 
 <?= $this->section('scripts') ?>
 <script>
+const DEFAULT_NEXT_ORDER = <?= count($questions) + 1 ?>;
+
 function switchQuestionType(type) {
 	document.querySelectorAll('.q-type-panel').forEach(el => el.classList.add('d-none'));
 	const singleRadios = document.querySelectorAll('.single-key-radio');
@@ -317,6 +348,112 @@ function switchQuestionType(type) {
 	} else if (type === 'essay') {
 		document.getElementById('panel_essay').classList.remove('d-none');
 	}
+}
+
+function editQuestion(q) {
+	resetQuestionForm(false);
+	document.getElementById('qId').value = q.id;
+	document.getElementById('qTypeSelect').value = q.question_type;
+	switchQuestionType(q.question_type);
+
+	document.getElementById('qWeight').value = q.weight || 1.0;
+	document.getElementById('qOrderNo').value = q.order_no || 1;
+	document.getElementById('qStimulusId').value = q.stimulus_id || '';
+	document.getElementById('qText').value = q.question_text || '';
+
+	const opts = q.options;
+	const key  = q.answer_key;
+
+	if (q.question_type === 'single_choice' || q.question_type === 'multiple_choice') {
+		['A', 'B', 'C', 'D', 'E'].forEach(letter => {
+			document.getElementById('opt_' + letter).value = '';
+			document.getElementById('single_' + letter).checked = false;
+			document.getElementById('multi_' + letter).checked = false;
+		});
+		if (Array.isArray(opts)) {
+			opts.forEach(o => {
+				const el = document.getElementById('opt_' + o.id);
+				if (el) el.value = o.text || '';
+			});
+		}
+		if (q.question_type === 'single_choice' && key) {
+			const r = document.getElementById('single_' + key);
+			if (r) r.checked = true;
+		} else if (q.question_type === 'multiple_choice' && Array.isArray(key)) {
+			key.forEach(k => {
+				const c = document.getElementById('multi_' + k);
+				if (c) c.checked = true;
+			});
+		}
+	} else if (q.question_type === 'true_false') {
+		for (let i = 1; i <= 4; i++) {
+			document.getElementById('tf_stmt_' + i).value = '';
+			document.getElementById('tf_ans_' + i).value = 'T';
+		}
+		if (Array.isArray(opts)) {
+			opts.forEach((o, idx) => {
+				const num = idx + 1;
+				if (num <= 4) {
+					document.getElementById('tf_stmt_' + num).value = o.text || '';
+					if (key && key[o.id]) {
+						document.getElementById('tf_ans_' + num).value = key[o.id];
+					}
+				}
+			});
+		}
+	} else if (q.question_type === 'matching') {
+		for (let i = 1; i <= 4; i++) {
+			document.getElementById('match_p_' + i).value = '';
+			document.getElementById('match_r_' + i).value = '';
+		}
+		if (opts && Array.isArray(opts.premises)) {
+			const rMap = {};
+			(opts.responses || []).forEach(r => { rMap[r.id] = r.text; });
+			opts.premises.forEach((p, idx) => {
+				const num = idx + 1;
+				if (num <= 4) {
+					document.getElementById('match_p_' + num).value = p.text || '';
+					const targetRid = (key && key[p.id]) ? key[p.id] : ('R' + num);
+					document.getElementById('match_r_' + num).value = rMap[targetRid] || '';
+				}
+			});
+		}
+	} else if (q.question_type === 'short_answer') {
+		document.getElementById('short_answers').value = Array.isArray(key) ? key.join(', ') : (key || '');
+	} else if (q.question_type === 'essay') {
+		document.getElementById('essay_rubric').value = key || '';
+	}
+
+	document.getElementById('qFormTitle').innerHTML = '<i aria-hidden="true" class="bi bi-pencil-square text-primary me-1"></i>Edit Butir Soal No. ' + (q.order_no || '');
+	document.getElementById('qSubmitBtn').innerHTML = '<i aria-hidden="true" class="bi bi-check2-circle me-1"></i>Perbarui Butir Soal';
+	document.getElementById('qCancelBtn').classList.remove('d-none');
+	document.getElementById('questionEditorCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function resetQuestionForm(scroll = false) {
+	document.getElementById('questionForm').reset();
+	document.getElementById('qId').value = '';
+	document.getElementById('qOrderNo').value = DEFAULT_NEXT_ORDER;
+	switchQuestionType('single_choice');
+	document.getElementById('qFormTitle').innerHTML = '<i aria-hidden="true" class="bi bi-plus-circle text-primary me-1"></i>Tambah Butir Soal Baru (6 Tipe)';
+	document.getElementById('qSubmitBtn').innerHTML = '<i aria-hidden="true" class="bi bi-check2-circle me-1"></i>Simpan Butir Soal';
+	document.getElementById('qCancelBtn').classList.add('d-none');
+}
+
+function editStimulus(st) {
+	document.getElementById('stimId').value = st.id;
+	document.getElementById('stimTitle').value = st.title || '';
+	document.getElementById('stimContent').value = st.content_html || '';
+	document.getElementById('stimSubmitBtn').textContent = 'Perbarui Wacana';
+	document.getElementById('stimCancelBtn').classList.remove('d-none');
+	document.getElementById('stimTitle').focus();
+}
+
+function resetStimulusForm() {
+	document.getElementById('stimulusForm').reset();
+	document.getElementById('stimId').value = '';
+	document.getElementById('stimSubmitBtn').textContent = 'Simpan Wacana';
+	document.getElementById('stimCancelBtn').classList.add('d-none');
 }
 </script>
 <?= $this->endSection() ?>
